@@ -1,5 +1,8 @@
 # Viki 0.8.2
 
+> **Společná architektura Fresh Crackers (9. 12. 2026):** [FRESH-ARCHITECTURE.md](FRESH-ARCHITECTURE.md) – cílový standard a role tohoto projektu; má přednost před historickými návrhy architektury. Starší dokumentace zůstává evidencí dosavadního stavu.
+
+
 Viki je PHP/MySQL aplikace pro správu produktových dat více e-shopů. Verze 0.8.2 navíc opravuje připojení k API na hostingách, které nepodporují Apache `mod_rewrite` nebo ignorují soubory `.htaccess`.
 
 ## Rychlá oprava přihlášení
