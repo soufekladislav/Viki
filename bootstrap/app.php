@@ -174,6 +174,8 @@ $container->singleton(WooController::class, fn ($c) => new WooController(
 ));
 
 $router = new Router($container);
+$router->get('/api/v2/feedback', static fn (\App\Core\Request $request) => \App\Services\FreshFeedback::get($request), [AuthMiddleware::class]);
+$router->post('/api/v2/feedback', static fn (\App\Core\Request $request) => \App\Services\FreshFeedback::post($request), [AuthMiddleware::class]);
 
 $healthHandler = function () {
     return \App\Core\Response::json([
