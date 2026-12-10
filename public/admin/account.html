@@ -52,7 +52,7 @@
         <span id="superadminBadge" class="hidden px-2 py-1 rounded-full text-xs border border-amber-300 bg-amber-50 text-amber-700">superadmin</span>
         <a href="./index.html" class="px-3 py-2 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50">Katalog</a>
         <button id="refreshBtn" class="px-3 py-2 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50">Obnovit</button>
-        <button id="logoutBtn" class="px-3 py-2 rounded-lg bg-neutral-900 text-white hover:bg-black">Odhlásit</button>
+        <button type="button" id="freshFeedbackOpen" class="px-3 py-2 rounded-lg border border-neutral-300 bg-white">Zpětná vazba</button><button id="logoutBtn" class="px-3 py-2 rounded-lg bg-neutral-900 text-white hover:bg-black">Odhlásit</button>
       </div>
     </header>
 
@@ -476,6 +476,12 @@
     </div>
   </div>
 
+<dialog id="freshFeedbackDialog" class="rounded-xl border border-neutral-300 p-5 w-full max-w-lg max-h-[90vh] overflow-auto">
+<div class="flex justify-between gap-3"><strong>Zpětná vazba</strong><button type="button" id="freshFeedbackClose" aria-label="Zavřít">×</button></div>
+<p class="text-sm text-neutral-600 my-2">Podněty spravuje Karel. Zde se pouze zobrazují.</p>
+<form id="freshFeedbackForm" class="grid gap-2"><label>Typ<select name="category" class="block border rounded p-2 w-full"><option value="bug">Chyba</option><option value="idea">Nápad / zlepšení</option><option value="other">Ostatní</option></select></label><label>Poznámka<textarea name="message" minlength="5" maxlength="3000" rows="4" required class="block border rounded p-2 w-full"></textarea></label><button type="submit" class="rounded bg-lime-500 p-2">Odeslat</button><p role="status" id="freshFeedbackStatus" aria-live="polite"></p></form>
+<div class="border-t mt-4 pt-3"><div class="flex justify-between"><strong>Podněty</strong><button type="button" id="freshFeedbackRefresh">Obnovit</button></div><div id="freshFeedbackList" class="grid gap-2 mt-2"></div><button id="freshFeedbackMore" type="button" hidden>Další záznamy</button></div>
+</dialog>
 <script>
 const storageKeys = { apiBase:'feedhub_api_base', apiController:'viki_api_controller', token:'feedhub_token' };
 
@@ -1373,6 +1379,41 @@ window.addEventListener('keydown', (event) => {
 });
 
 bootstrap();
+
+/* Fresh Feedback v1 – Viki bearer adapter, read-only central list. */
+(()=>{
+ const d=document.getElementById('freshFeedbackDialog'), f=document.getElementById('freshFeedbackForm'), s=document.getElementById('freshFeedbackStatus'), list=document.getElementById('freshFeedbackList'), more=document.getElementById('freshFeedbackMore');
+ let pending=false, id=null, last=null, next=0, generation=0;
+ const line=(parent,tag,value,classes='')=>{const el=document.createElement(tag);el.className=classes;el.textContent=String(value??'');parent.append(el);return el};
+ async function load(append=false){
+   const gen=++generation, token=state.token;
+   if(!append){list.replaceChildren();next=0;}more.hidden=true;
+   try{
+     const response=await api('/api/v2/feedback?after_id='+next);
+     if(gen!==generation||!state.token||state.token!==token||!d.open)return;
+     const data=response.data;
+     if(!Array.isArray(data.records))throw Error();
+     for(const row of data.records){const card=line(list,'article','','border rounded p-2');line(card,'strong',({bug:'Chyba',idea:'Nápad',other:'Ostatní'}[row.category]||row.category)+' · '+(row.status==='new'?'Nové':row.status==='resolved'?'Vyřešeno':row.status));line(card,'p',(row.display_name||row.user_id)+' · '+row.created_at,'text-xs text-neutral-600');line(card,'p',row.message,'whitespace-pre-wrap break-words');}
+     if(!append&&!data.records.length)line(list,'p','Zatím žádné podněty.');
+     next=data.next_after_id;more.hidden=!data.has_more;
+   }catch{if(gen===generation){list.replaceChildren();line(list,'p','Karel je nedostupný. Seznam nelze ověřit.');}}
+ }
+ document.getElementById('freshFeedbackOpen').addEventListener('click',()=>{if(!state.token)return;d.showModal();load();});
+ document.getElementById('freshFeedbackClose').addEventListener('click',()=>d.close());
+ d.addEventListener('close',()=>{generation++;list.replaceChildren();});
+ document.getElementById('freshFeedbackRefresh').addEventListener('click',()=>load());
+ more.addEventListener('click',()=>load(true));
+ f.addEventListener('submit',async e=>{e.preventDefault();if(pending||!state.token)return;
+   const category=f.elements.category.value,message=f.elements.message.value.trim(), value=JSON.stringify([category,message]);
+   if(message.length<5||message.length>3000)return;
+   if(!id||value!==last){id=crypto.randomUUID();last=value;}
+   pending=true;f.querySelector('[type=submit]').disabled=true;s.textContent='Odesílám…';
+   try{const response=await api('/api/v2/feedback',{method:'POST',body:JSON.stringify({category,message,source_id:id})});if(response.ok!==true)throw Error();f.elements.message.value='';id=null;last=null;s.textContent='Uloženo u Karla.';load();}
+   catch{s.textContent='Uložení nebylo potvrzeno. Text zůstává, můžeš odeslat znovu.';}
+   finally{pending=false;f.querySelector('[type=submit]').disabled=false;}
+ });
+})();
+
 </script>
 </body>
 </html>
