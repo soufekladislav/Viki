@@ -1,0 +1,15 @@
+name: Fresh Feedback Viki contract
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: php -l src/services/freshfeedback.php && php -l bootstrap/app.php
+      - run: php tests/fresh-feedback.php
+      - run: python tests/fresh-feedback-ui.py
